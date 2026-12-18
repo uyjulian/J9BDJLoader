@@ -8,22 +8,75 @@ all: build/blueloader.iso build/fsdump.jar build/lapse.jar
 
 ARCH := $(shell uname -m)
 ifeq ($(ARCH),aarch64)
-	JDK8_PACKAGE  := thirdparty/OpenJDK8U-jdk_aarch64_linux_hotspot_8u462b08.tar.gz
-	JDK11_PACKAGE := thirdparty/OpenJDK11U-jdk_aarch64_linux_hotspot_11.0.28_6.tar.gz
+	JDK8_PACKAGE  := build/thirdparty/OpenJDK8U-jdk_aarch64_linux_hotspot_8u462b08.tar.gz
+	JDK8_PACKAGE_URL := https://github.com/uyjulian/BlueLoader/raw/5b7d73b67b52944d5dc61df0f7738d23f10bb7d3/thirdparty/OpenJDK8U-jdk_aarch64_linux_hotspot_8u462b08.tar.gz
 else ifeq ($(ARCH),x86_64)
-	JDK8_PACKAGE  := thirdparty/OpenJDK8U-jdk_x64_linux_hotspot_8u462b08.tar.gz
-	JDK11_PACKAGE := thirdparty/OpenJDK11U-jdk_x64_linux_hotspot_11.0.28_6.tar.gz
+	JDK8_PACKAGE  := build/thirdparty/OpenJDK8U-jdk_x64_linux_hotspot_8u462b08.tar.gz
+	JDK8_PACKAGE_URL := https://github.com/uyjulian/BlueLoader/raw/5b7d73b67b52944d5dc61df0f7738d23f10bb7d3/thirdparty/OpenJDK8U-jdk_x64_linux_hotspot_8u462b08.tar.gz
 else
 	$(error Unknown ARCH "$(ARCH)")
 endif
+
+$(JDK8_PACKAGE):
+	mkdir -p $(dir $@)
+	curl -o $@ -LC - $(JDK8_PACKAGE_URL)
+
+build/thirdparty/bd-tools/bcprov-jdk15-137.jar:
+	mkdir -p $(dir $@)
+	curl -o $@ -LC - https://github.com/uyjulian/BlueLoader/raw/5b7d73b67b52944d5dc61df0f7738d23f10bb7d3/thirdparty/bd-tools/bcprov-jdk15-137.jar
+
+build/thirdparty/bd-tools/jdktools.jar:
+	mkdir -p $(dir $@)
+	curl -o $@ -LC - https://github.com/uyjulian/BlueLoader/raw/5b7d73b67b52944d5dc61df0f7738d23f10bb7d3/thirdparty/bd-tools/jdktools.jar
+
+build/thirdparty/bd-tools/security.jar:
+	mkdir -p $(dir $@)
+	curl -o $@ -LC - https://github.com/uyjulian/BlueLoader/raw/5b7d73b67b52944d5dc61df0f7738d23f10bb7d3/thirdparty/bd-tools/security.jar
+
+build/thirdparty/bd-tools/bdjo.jar:
+	mkdir -p $(dir $@)
+	curl -o $@ -LC - https://github.com/uyjulian/BlueLoader/raw/5b7d73b67b52944d5dc61df0f7738d23f10bb7d3/thirdparty/bd-tools/bdjo.jar
+
+build/thirdparty/bd-tools/id.jar:
+	mkdir -p $(dir $@)
+	curl -o $@ -LC - https://github.com/uyjulian/BlueLoader/raw/5b7d73b67b52944d5dc61df0f7738d23f10bb7d3/thirdparty/bd-tools/id.jar
+
+build/thirdparty/bd-tools/index.jar:
+	mkdir -p $(dir $@)
+	curl -o $@ -LC - https://github.com/uyjulian/BlueLoader/raw/5b7d73b67b52944d5dc61df0f7738d23f10bb7d3/thirdparty/bd-tools/index.jar
+
+build/thirdparty/bd-tools/movieobject.jar:
+	mkdir -p $(dir $@)
+	curl -o $@ -LC - https://github.com/uyjulian/BlueLoader/raw/5b7d73b67b52944d5dc61df0f7738d23f10bb7d3/thirdparty/bd-tools/movieobject.jar
+
+build/thirdparty/bd-stubs/interactive.zip:
+	mkdir -p $(dir $@)
+	curl -o $@ -LC - https://github.com/uyjulian/BlueLoader/raw/5b7d73b67b52944d5dc61df0f7738d23f10bb7d3/thirdparty/bd-stubs/interactive.zip
+
+build/thirdparty/topsecret/rt.jar:
+	mkdir -p $(dir $@)
+	curl -o $@ -LC - https://archive.org/download/ps4_bdjstack_rt/rt.jar
+
+build/thirdparty/topsecret/bdjstack.jar:
+	mkdir -p $(dir $@)
+	curl -o $@ -LC - https://archive.org/download/ps4_bdjstack_rt/bdjstack.jar
+
+build/bd-metadata/OpenSans-Regular.otf:
+	mkdir -p $(dir $@)
+	curl -o $@ -LC - https://github.com/uyjulian/BlueLoader/raw/5b7d73b67b52944d5dc61df0f7738d23f10bb7d3/build/bd-metadata/OpenSans-Regular.otf
+
+build/bd-metadata/banner.jpg:
+	mkdir -p $(dir $@)
+	curl -o $@ -LC - https://github.com/uyjulian/BlueLoader/raw/5b7d73b67b52944d5dc61df0f7738d23f10bb7d3/build/bd-metadata/banner.jpg
 
 # JDK8 is required for almost every part of the process
 
 JDK8  := build/jdk8
 JAVA8 := $(JDK8)/bin/java
-$(JAVA8):
-	mkdir -p $(JDK8)
-	tar -xf $(JDK8_PACKAGE) -C $(JDK8) --strip-components=1
+$(JAVA8): $(JDK8_PACKAGE)
+	mkdir -p $(dir $@)
+	tar -xf $< -C $(JDK8) --strip-components=1
+	touch $@
 
 # A Linux port of NetBSD makefs is used to create the final UDF-format ISO image
 
@@ -36,14 +89,14 @@ $(MAKEFS): $(MAKEFS_SOURCES)
 
 # BD-J JAR files need to be signed with BDSigner
 
-BDTOOLS  := thirdparty/bd-tools
+BDTOOLS  := build/thirdparty/bd-tools
 SECCPATH := $(BDTOOLS)/security.jar:$(BDTOOLS)/bcprov-jdk15-137.jar:$(BDTOOLS)/jdktools.jar
 KEYSTORE := thirdparty/bd-certificates/keystore.store
 BDSIGNER := $(JAVA8) -cp $(SECCPATH) net.java.bd.tools.security.BDSigner -keystore $(KEYSTORE)
 
 # MainXlet is the initial Xlet that the PS4 loads. It always lives on the Blu-ray disc.
 
-CPATH  := thirdparty/bd-stubs/interactive.zip:thirdparty/topsecret/rt.jar:thirdparty/topsecret/bdjstack.jar
+CPATH  := build/thirdparty/bd-stubs/interactive.zip:build/thirdparty/topsecret/rt.jar:build/thirdparty/topsecret/bdjstack.jar
 JFLAGS := -Xlint:all -Xlint:-static -Xlint:-serial -Xlint:-options -source 1.4 -target 1.4
 
 LOADER_DSTDIR  := build/blueloader
@@ -58,7 +111,7 @@ LOADER_SOURCES += org/bdj/DisableSecurity.java
 LOADER_SOURCES += org/bdj/DisableSecurityAction.java
 LOADER_SOURCES += org/bdj/DisableSecurityXlet.java
 
-build/blueloader.jar: $(JAVA8) $(addprefix src/,$(LOADER_SOURCES)) src/$(LOADER_BD_PERM)
+build/blueloader.jar: $(JAVA8) $(subst :, ,$(CPATH)) $(subst :, ,$(SECCPATH)) $(addprefix src/,$(LOADER_SOURCES)) src/$(LOADER_BD_PERM)
 	mkdir -p $(LOADER_DSTDIR)
 	mkdir -p $(LOADER_DSTDIR)/$(dir $(LOADER_BD_PERM))
 	cp src/$(LOADER_BD_PERM) $(LOADER_DSTDIR)/$(LOADER_BD_PERM)
@@ -76,13 +129,14 @@ FSDUMP_CPATH    := $(CPATH):build/blueloader.jar
 FSDUMP_MANIFEST := org/bdj/fsdump/manifest.txt
 FSDUMP_SOURCES  += org/bdj/fsdump/FilesystemDump.java
 
-build/fsdump.jar: $(JAVA8) build/blueloader.jar $(addprefix src/,$(FSDUMP_SOURCES)) $(addprefix src/,$(FSDUMP_MANIFEST))
+build/fsdump.jar: $(JAVA8) $(subst :, ,$(FSDUMP_CPATH)) $(addprefix src/,$(FSDUMP_SOURCES)) $(addprefix src/,$(FSDUMP_MANIFEST))
 	mkdir -p $(FSDUMP_DSTDIR)
 	$(JDK8)/bin/javac -d $(FSDUMP_DSTDIR) -sourcepath src $(JFLAGS) -cp $(FSDUMP_CPATH) $(addprefix src/,$(FSDUMP_SOURCES))
 	$(JDK8)/bin/jar cmvf $(addprefix src/,$(FSDUMP_MANIFEST)) $@ -C $(FSDUMP_DSTDIR) .
 
 .PHONY: send-fsdump
-send-fsdump: build/fsdump.jar # Usage: HOST=192.168.x.x make send-fsdump
+# Usage: HOST=192.168.x.x make send-fsdump
+send-fsdump: build/fsdump.jar
 	cat build/fsdump.jar | netcat $(HOST) 9025 -q0
 
 # Experimental payload for Lapse
@@ -96,13 +150,14 @@ LAPSE_SOURCES  += org/bdj/lapse/LibC.java
 LAPSE_SOURCES  += org/bdj/lapse/LibKernel.java
 LAPSE_SOURCES  += org/bdj/lapse/Lapse.java
 
-build/lapse.jar: $(JAVA8) build/blueloader.jar $(addprefix src/,$(LAPSE_SOURCES)) $(addprefix src/,$(LAPSE_MANIFEST))
+build/lapse.jar: $(JAVA8) $(subst :, ,$(LAPSE_CPATH)) $(addprefix src/,$(LAPSE_SOURCES)) $(addprefix src/,$(LAPSE_MANIFEST))
 	mkdir -p $(LAPSE_DSTDIR)
 	$(JDK8)/bin/javac -d $(LAPSE_DSTDIR) -sourcepath src $(JFLAGS) -cp $(LAPSE_CPATH) $(addprefix src/,$(LAPSE_SOURCES))
 	$(JDK8)/bin/jar cmvf $(addprefix src/,$(LAPSE_MANIFEST)) $@ -C $(LAPSE_DSTDIR) .
 
 .PHONY: send-lapse
-send-lapse: build/lapse.jar # Usage: HOST=192.168.x.x make send-lapse
+# Usage: HOST=192.168.x.x make send-lapse
+send-lapse: build/lapse.jar
 	cat build/lapse.jar | netcat $(HOST) 9025 -q0
 
 # Assemble the Blu-ray disc
@@ -128,15 +183,15 @@ $(sort $(dir $(BD_ALL))):
 	mkdir -p $(dir $(BD_ALL))
 
 # bdjo.xml/00000.bdjo tells the Blu-ray player which Xlet subclass to load
-$(BD_JO): bd-metadata/bdjo.xml $(DISC) $(JAVA8)
-	$(JAVA8) -jar thirdparty/bd-tools/bdjo.jar $< $@
+$(BD_JO): bd-metadata/bdjo.xml $(DISC) $(JAVA8) build/thirdparty/bd-tools/bdjo.jar
+	$(JAVA8) -jar build/thirdparty/bd-tools/bdjo.jar $< $@
 
 # Signed JAR containing the BlueLoader Xlet
 $(BD_JAR): build/blueloader.jar $(DISC)
 	cp $< $@
 
 # There needs to be at least one font file on the disc, if I understand correctly
-$(BD_FONT): bd-metadata/OpenSans-Regular.otf $(DISC)
+$(BD_FONT): build/bd-metadata/OpenSans-Regular.otf $(DISC)
 	cp $< $@
 $(BD_FNTIDX): bd-metadata/dvb.fontindex $(DISC)
 	cp $< $@
@@ -144,20 +199,20 @@ $(BD_FNTIDX): bd-metadata/dvb.fontindex $(DISC)
 # Metadata about the disc, including user-visible name and banner
 $(BD_META): bd-metadata/bdmt_eng.xml $(DISC)
 	cp $< $@
-$(BD_BANNER): bd-metadata/banner.jpg $(DISC)
+$(BD_BANNER): build/bd-metadata/banner.jpg $(DISC)
 	cp $< $@
 
 # Blu-ray index that points the player towards MovieObject
-$(BD_INDEX): bd-metadata/index.xml $(DISC) $(JAVA8)
-	$(JAVA8) -jar thirdparty/bd-tools/index.jar $< $@
+$(BD_INDEX): bd-metadata/index.xml $(DISC) $(JAVA8) build/thirdparty/bd-tools/index.jar
+	$(JAVA8) -jar build/thirdparty/bd-tools/index.jar $< $@
 
 # Blu-ray movie object that somehow tells the player to run the BD-J xlet? Extremely cursed
-$(BD_MVOBJ): bd-metadata/movieobject.xml $(DISC) $(JAVA8)
-	$(JAVA8) -jar thirdparty/bd-tools/movieobject.jar $< $@
+$(BD_MVOBJ): bd-metadata/movieobject.xml $(DISC) $(JAVA8) build/thirdparty/bd-tools/movieobject.jar
+	$(JAVA8) -jar build/thirdparty/bd-tools/movieobject.jar $< $@
 
 # Just an orgId really, needs to match bdjo and perm
-$(BD_ID): bd-metadata/id.xml $(DISC) $(JAVA8)
-	$(JAVA8) -jar thirdparty/bd-tools/id.jar $< $@
+$(BD_ID): bd-metadata/id.xml $(DISC) $(JAVA8) build/thirdparty/bd-tools/id.jar
+	$(JAVA8) -jar build/thirdparty/bd-tools/id.jar $< $@
 
 # Certificates are taken from BDJ-SDK, need to match the keystore
 $(BD_ACRT): thirdparty/bd-certificates/app.discroot.crt $(DISC)
@@ -183,4 +238,4 @@ console:
 
 .PHONY: clean
 clean:
-	rm -r build
+	rm -rf build
