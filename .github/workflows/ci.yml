@@ -1,0 +1,128 @@
+{
+  "name" : "Continuous Integration",
+  "on" : {
+    "push" : {
+      "paths" : [
+        "**.java",
+        "**.xml",
+        "Makefile",
+        "**.c",
+        "**.h",
+        "**.cpp",
+        "**.hpp",
+        "**.build",
+        "**.in",
+        "**.py",
+        "**.yml",
+        "**.gradle"
+      ]
+    },
+    "pull_request" : {
+      "paths" : [
+        "**.java",
+        "**.xml",
+        "Makefile",
+        "**.c",
+        "**.h",
+        "**.cpp",
+        "**.hpp",
+        "**.build",
+        "**.in",
+        "**.py",
+        "**.yml",
+        "**.gradle"
+      ]
+    }
+  },
+  "env" : {
+    "DEBIAN_FRONTEND" : "noninteractive",
+    "TZ" : "Japan",
+  },
+  "jobs" : {
+    "build-ubuntu" : {
+      "strategy" : {
+        "fail-fast" : false,
+        "matrix" : {
+          "platform" : [
+            {
+              "target-name" : "ubuntu",
+              "artifact-path" : "build/*.zip",
+              "container" : "ubuntu:20.04",
+              "container-options" : "--user 0",
+              "runs-on" : "ubuntu-latest"
+            }
+          ]
+        }
+      },
+      "runs-on" : "${{ matrix.platform.runs-on }}",
+      "timeout-minutes" : 20,
+      "container" : {
+        "image" : "${{ matrix.platform.container }}",
+        "options" : "${{ matrix.platform.container-options }}"
+      },
+      "steps" : [
+        {
+          "name" : "Install additional dependencies (No Homebrew)",
+          "run" : "apt-get -y update && apt-get -y -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confold' install p7zip-full make git curl build-essential libbsd-dev pkg-config"
+        },
+        {
+          "name" : "Checkout repository",
+          "uses" : "actions/checkout@v4",
+          "with" : {
+            "submodules" : "recursive"
+          }
+        },
+        {
+          "name" : "Build project (General)",
+          "run" : "make"
+        },
+        {
+          "name" : "Archive artifact (General)",
+          "run" : "cd build && mkdir ${{ github.event.repository.name }}-${{ matrix.platform.target-name }} && cp *.iso *.jar ${{ github.event.repository.name }}-${{ matrix.platform.target-name }} && 7z a -tzip ${{ github.event.repository.name }}-${{ matrix.platform.target-name }}.zip ${{ github.event.repository.name }}-${{ matrix.platform.target-name }}"
+        },
+        {
+          "name" : "Upload artifact",
+          "uses" : "actions/upload-artifact@v4",
+          "with" : {
+            "name" : "${{ github.event.repository.name }}-${{ matrix.platform.target-name }}",
+            "path" : "${{ matrix.platform.artifact-path }}"
+          }
+        }
+      ]
+    },
+    "create-release" : {
+      "needs" : [
+        "build-ubuntu"
+      ],
+      "runs-on" : "ubuntu-latest",
+      "container" : {
+        "image" : "ubuntu:20.04",
+        "options" : "--user 0"
+      },
+      "timeout-minutes" : 20,
+      "if" : "github.ref == 'refs/heads/main'",
+      "steps" : [
+        {
+          "name" : "Download all artifacts",
+          "uses" : "actions/download-artifact@v4"
+        },
+        {
+          "name" : "Prepare artifacts for release",
+          "run" : "cp -t . ${{ github.event.repository.name }}-*/*.zip\n"
+        },
+        {
+          "name" : "Create prerelease",
+          "if" : "github.ref == 'refs/heads/main'",
+          "uses" : "marvinpinto/action-automatic-releases@latest",
+          "with" : {
+            "repo_token" : "${{ secrets.GITHUB_TOKEN }}",
+            "prerelease" : "true",
+            "automatic_release_tag" : "latest",
+            "title" : "Latest development builds",
+            "files" : "*.zip\n"
+          }
+        }
+      ]
+    }
+  }
+}

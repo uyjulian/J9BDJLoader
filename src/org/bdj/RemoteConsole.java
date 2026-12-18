@@ -23,8 +23,8 @@ public class RemoteConsole extends Thread {
 	public void run() {
 		try {
 			server = new ServerSocket(port);
-			String name = localhost.getHostName();
-			String addr = localhost.getHostAddress();
+			String name = (localhost != null) ? localhost.getHostName() : "";
+			String addr = (localhost != null) ? localhost.getHostAddress() : "";
 			Console.log("Remote console ready on " + name + ":" + port);
 			if (!name.equals(addr)) {
 				Console.log("Remote console ready on " + addr + ":" + port);

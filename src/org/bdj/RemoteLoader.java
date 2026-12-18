@@ -20,11 +20,13 @@ import java.util.jar.Manifest;
 public class RemoteLoader extends Thread {
 	private InetAddress localhost;
 	private int port;
+	private String tmppath;
 
-	public RemoteLoader(InetAddress localHost, int port) {
+	public RemoteLoader(InetAddress localHost, int port, String tmppath) {
 		super();
 		this.localhost = localHost;
 		this.port = port;
+		this.tmppath = tmppath;
 	}
 
 	private ServerSocket server;
@@ -32,8 +34,8 @@ public class RemoteLoader extends Thread {
 	public void run() {
 		try {
 			server = new ServerSocket(port);
-			String name = localhost.getHostName();
-			String addr = localhost.getHostAddress();
+			String name = (localhost != null) ? localhost.getHostName() : "";
+			String addr = (localhost != null) ? localhost.getHostAddress() : "";
 			Console.log("Remote JAR loader listening on " + name + ":" + port);
 			if (!name.equals(addr)) {
 				Console.log("Remote JAR loader listening on " + addr + ":" + port);
@@ -45,50 +47,71 @@ public class RemoteLoader extends Thread {
 				int clientPort = client.getPort();
 				Console.log("Remote loader client connected: " + clientAddr + ":" + clientPort);
 
-				File payload = File.createTempFile("payload", ".jar");
-				payload.deleteOnExit();
+				File payload = null;
+				try
+				{
+					payload = File.createTempFile("payload", ".jar", (this.tmppath != null) ? new File(this.tmppath) : null);
+					payload.deleteOnExit();
+				}
+				catch (Throwable tte)
+				{
+
+				}
 
 				try {
 					InputStream input = client.getInputStream();
-					FileOutputStream output = new FileOutputStream(payload);
+					FileOutputStream output = (payload != null) ? new FileOutputStream(payload) : null;
 
 					byte[] buffer = new byte[8192];
 					int read = 0, total = 0;
 					while ((read = input.read(buffer)) != -1) {
-						output.write(buffer, 0, read);
+						if (output != null)
+							output.write(buffer, 0, read);
 						total += read;
 						Console.log("Transfer: received " + total + " bytes");
 					}
-					output.close();
+					if (output != null)
+						output.close();
 
-					JarFile jar = new JarFile(payload);
-					Manifest manifest = jar.getManifest();
-					jar.close();
+					Manifest manifest = null;
+					if (payload != null)
+					{
+						JarFile jar = new JarFile(payload);
+						manifest = jar.getManifest();
+						jar.close();
 
-					if (manifest == null) {
-						throw new Exception("No manifest found in JAR");
+						if (manifest == null) {
+							throw new Exception("No manifest found in JAR");
+						}
 					}
 
-					String payloadClassName = manifest.getMainAttributes().getValue(Attributes.Name.MAIN_CLASS);
+					String payloadClassName = (manifest != null) ? manifest.getMainAttributes().getValue(Attributes.Name.MAIN_CLASS) : null;
 					if (payloadClassName == null) {
 						payloadClassName = "org.bdj.payload.Payload";
 					}
-
-					ClassLoader parentLoader = RemoteLoader.class.getClassLoader();
-					ClassLoader bypassRestrictionsLoader = new URLClassLoader(new URL[0], parentLoader) {
-						protected Class loadClass(String name, boolean resolve) throws ClassNotFoundException {
-							if (name.startsWith("java.nio") || name.startsWith("javax.security.auth") ||
-								name.startsWith("javax.net.ssl"))
-							{
-								return findSystemClass(name);
+					
+					ClassLoader bcl;
+					try
+					{
+						ClassLoader parentLoader = RemoteLoader.class.getClassLoader();
+						ClassLoader bypassRestrictionsLoader = new URLClassLoader(new URL[0], parentLoader) {
+							protected Class loadClass(String name, boolean resolve) throws ClassNotFoundException {
+								if (name.startsWith("java.nio") || name.startsWith("javax.security.auth") ||
+									name.startsWith("javax.net.ssl"))
+								{
+									return findSystemClass(name);
+								}
+								return super.loadClass(name, resolve);
 							}
-							return super.loadClass(name, resolve);
-						}
-					};
-
-					URL url = payload.toURL();
-					URLClassLoader cl = new URLClassLoader(new URL[]{url}, bypassRestrictionsLoader);
-					Class payloadClass = cl.loadClass(payloadClassName);
+						};
+						URL url = payload.toURL();
+						bcl = new URLClassLoader(new URL[]{url}, bypassRestrictionsLoader);
+					}
+					catch (Throwable e)
+					{
+						bcl = RemoteLoader.class.getClassLoader();
+					}
+					Class payloadClass = bcl.loadClass(payloadClassName);
 
 					// Expected signature: void main()
 					Method main = payloadClass.getMethod("main", new Class[]{});

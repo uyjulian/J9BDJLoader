@@ -22,7 +22,7 @@ public class TextBox extends Container {
 		setSize(1920, 1080); // absolutely required
 		setBackground(bg);
 		setForeground(fg);
-		text = "BlueLoader";
+		text = "J9BDJLoader";
 	}
 
 	public void set(String text) {

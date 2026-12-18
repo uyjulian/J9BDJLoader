@@ -13,6 +13,9 @@ import javax.tv.xlet.XletContext;
 import org.havi.ui.HScene;
 import org.havi.ui.HSceneFactory;
 
+import com.bdjb.Exploit;
+import java.io.File;
+
 public class MainXlet implements Xlet {
 	public HScene scene = null;
 
@@ -21,34 +24,20 @@ public class MainXlet implements Xlet {
 
 	public TextBox textBox = new TextBox();
 
-	private DisableSecurity disableSecurity = null;
+	private XletContext myCtx = null;
 
 	public void initXlet(XletContext ctx) {
-		// FIXME: Is this actually needed for BD-JB-1250 to work?
-		HScene hScene = HSceneFactory.getInstance().getDefaultHScene();
-		Frame frame = (Frame)hScene.getParent();
-		hScene.dispose();
-		frame.dispose();
-
-		disableSecurity = new DisableSecurity();
-		switch (disableSecurity.status) {
-			case DisableSecurity.ENABLED:
-				Console.log("BD-JB-1250 failed to disable JVM security");
-				textBox.set("BD-JB-1250 failed to disable JVM security");
-				break;
-			case DisableSecurity.DISABLED_BY_EXPLOIT:
-				Console.log("BD-JB-1250 successfully disabled JVM security");
-				textBox.set("BD-JB-1250 successfully disabled JVM security");
-				break;
-			case DisableSecurity.DISABLED_PREVIOUSLY:
-				Console.log("JVM security previously disabled");
-				textBox.set("JVM security previously disabled");
-				break;
+		if (!Exploit.init())
+		{
+			Console.log("Escape sandbox NG");
+			textBox.set("Escape sandbox NG");
 		}
-		if (disableSecurity.exception != null) {
-			Console.log(disableSecurity.exception);
-			textBox.add(disableSecurity.exception);
+		else
+		{
+			Console.log("Escape sandbox OK");
+			textBox.set("Escape sandbox OK");
 		}
+		this.myCtx = ctx;
 
 		scene = HSceneFactory.getInstance().getDefaultHScene();
 		// scene.add(textConsole, BorderLayout.CENTER);
@@ -63,15 +52,22 @@ public class MainXlet implements Xlet {
 		scene.repaint();
 
 		// getLocalHost can fail if called from two threads at the same time, apparently?
-		InetAddress localhost;
+		InetAddress localhost = null;
+		String name = "";
+		String addr = "";
 		try {
-			localhost = InetAddress.getLocalHost();
+			try {
+				localhost = InetAddress.getLocalHost();
+			} catch (Exception e) {
+				localhost = InetAddress.getLoopbackAddress();
+				Console.log(e);
+			}
+			name = localhost.getHostName();
+			addr = localhost.getHostAddress();
 		} catch (Exception e) {
-			localhost = InetAddress.getLoopbackAddress();
 			Console.log(e);
 		}
-		String name = localhost.getHostName();
-		String addr = localhost.getHostAddress();
+
 
 		try {
 			final int port = 9020;
@@ -89,7 +85,27 @@ public class MainXlet implements Xlet {
 
 		try {
 			final int port = 9025;
-			RemoteLoader remoteLoader = new RemoteLoader(localhost, port);
+			String tmppath = System.getProperty("bluray.bindingunit.root") + File.separator + this.myCtx.getXletProperty("dvb.org.id");
+			File tmpfile = null;
+			try
+			{
+				tmpfile = File.createTempFile("tmpfile", ".tmp");
+				tmppath = null;
+			}
+			catch (Throwable e)
+			{
+				try
+				{
+					tmpfile = File.createTempFile("tmpfile", ".tmp", new File(tmppath));
+				}
+				catch (Throwable e1)
+				{
+
+				}
+			}
+			if (tmpfile != null)
+				tmpfile.delete();
+			RemoteLoader remoteLoader = new RemoteLoader(localhost, port, tmppath);
 			remoteLoader.start();
 			if (name.equals(addr)) {
 				textBox.add("Loader: " + name + ":" + port);
@@ -103,5 +119,7 @@ public class MainXlet implements Xlet {
 	}
 
 	public void pauseXlet() {}
-	public void destroyXlet(boolean unconditional) {}
+	public void destroyXlet(boolean unconditional) {
+		this.myCtx = null;
+	}
 }

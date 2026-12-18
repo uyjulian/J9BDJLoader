@@ -1,7 +1,7 @@
 # Makefile cheat sheet:
 # https://www.gnu.org/software/make/manual/html_node/Automatic-Variables.html
 
-all: build/blueloader.iso build/fsdump.jar build/lapse.jar
+all: build/j9bdjloader.iso build/mountdump.jar
 
 # Known-good JDK packages for Linux
 # Source: https://github.com/adoptium/temurin8-binaries/releases
@@ -53,14 +53,6 @@ build/thirdparty/bd-stubs/interactive.zip:
 	mkdir -p $(dir $@)
 	curl -o $@ -LC - https://github.com/uyjulian/BlueLoader/raw/5b7d73b67b52944d5dc61df0f7738d23f10bb7d3/thirdparty/bd-stubs/interactive.zip
 
-build/thirdparty/topsecret/rt.jar:
-	mkdir -p $(dir $@)
-	curl -o $@ -LC - https://archive.org/download/ps4_bdjstack_rt/rt.jar
-
-build/thirdparty/topsecret/bdjstack.jar:
-	mkdir -p $(dir $@)
-	curl -o $@ -LC - https://archive.org/download/ps4_bdjstack_rt/bdjstack.jar
-
 build/bd-metadata/OpenSans-Regular.otf:
 	mkdir -p $(dir $@)
 	curl -o $@ -LC - https://github.com/uyjulian/BlueLoader/raw/5b7d73b67b52944d5dc61df0f7738d23f10bb7d3/build/bd-metadata/OpenSans-Regular.otf
@@ -94,12 +86,12 @@ SECCPATH := $(BDTOOLS)/security.jar:$(BDTOOLS)/bcprov-jdk15-137.jar:$(BDTOOLS)/j
 KEYSTORE := thirdparty/bd-certificates/keystore.store
 BDSIGNER := $(JAVA8) -cp $(SECCPATH) net.java.bd.tools.security.BDSigner -keystore $(KEYSTORE)
 
-# MainXlet is the initial Xlet that the PS4 loads. It always lives on the Blu-ray disc.
+# MainXlet is the initial Xlet that the target device loads. It always lives on the Blu-ray disc.
 
-CPATH  := build/thirdparty/bd-stubs/interactive.zip:build/thirdparty/topsecret/rt.jar:build/thirdparty/topsecret/bdjstack.jar
-JFLAGS := -Xlint:all -Xlint:-static -Xlint:-serial -Xlint:-options -source 1.4 -target 1.4
+CPATH  := build/thirdparty/bd-stubs/interactive.zip
+JFLAGS := -Xlint:all -Xlint:-static -Xlint:-serial -Xlint:-options -source 1.3 -target 1.3
 
-LOADER_DSTDIR  := build/blueloader
+LOADER_DSTDIR  := build/j9bdjloader
 LOADER_BD_PERM := org/bdj/bluray.MainXlet.perm
 LOADER_SOURCES += org/bdj/MainXlet.java
 LOADER_SOURCES += org/bdj/Console.java
@@ -107,58 +99,46 @@ LOADER_SOURCES += org/bdj/TextConsole.java
 LOADER_SOURCES += org/bdj/TextBox.java
 LOADER_SOURCES += org/bdj/RemoteConsole.java
 LOADER_SOURCES += org/bdj/RemoteLoader.java
-LOADER_SOURCES += org/bdj/DisableSecurity.java
-LOADER_SOURCES += org/bdj/DisableSecurityAction.java
-LOADER_SOURCES += org/bdj/DisableSecurityXlet.java
+LOADER_SOURCES += com/bdjb/Exploit.java
+LOADER_SOURCES += com/bdjb/ExploitInterface.java
+LOADER_SOURCES += com/bdjb/ExploitKeyStore.java
+LOADER_SOURCES += com/bdjb/Payload.java
+LOADER_SOURCES += com/bdjb/PayloadClassLoader.java
 
-build/blueloader.jar: $(JAVA8) $(subst :, ,$(CPATH)) $(subst :, ,$(SECCPATH)) $(addprefix src/,$(LOADER_SOURCES)) src/$(LOADER_BD_PERM)
+build/j9bdjloader.jar: $(JAVA8) $(subst :, ,$(CPATH)) $(subst :, ,$(SECCPATH)) $(addprefix src/,$(LOADER_SOURCES)) src/$(LOADER_BD_PERM)
 	mkdir -p $(LOADER_DSTDIR)
 	mkdir -p $(LOADER_DSTDIR)/$(dir $(LOADER_BD_PERM))
 	cp src/$(LOADER_BD_PERM) $(LOADER_DSTDIR)/$(LOADER_BD_PERM)
 	$(JDK8)/bin/javac -d $(LOADER_DSTDIR) -sourcepath src $(JFLAGS) -cp $(CPATH) $(addprefix src/,$(LOADER_SOURCES))
+	$(JDK8)/bin/javac $(JFLAGS) -sourcepath src src/com/bdjb/PayloadClassLoaderSerializer.java src/com/bdjb/PayloadClassLoader.java && $(JDK8)/bin/java -classpath src com.bdjb.PayloadClassLoaderSerializer $(LOADER_DSTDIR)/com/bdjb/PayloadClassLoader.ser
 	$(JDK8)/bin/jar cf $@ -C $(LOADER_DSTDIR) .
 	$(BDSIGNER) $@
 	-rm META-INF/SIG-BD00.RSA
 	-rm META-INF/SIG-BD00.SF
 	-rmdir META-INF
 
-# Payload to dump out any accessible parts of the PS4 filesystem to the network
+# Payload to dump out mounts to the network
 
-FSDUMP_DSTDIR   := build/fsdump
-FSDUMP_CPATH    := $(CPATH):build/blueloader.jar
-FSDUMP_MANIFEST := org/bdj/fsdump/manifest.txt
-FSDUMP_SOURCES  += org/bdj/fsdump/FilesystemDump.java
+MOUNTDUMP_DSTDIR   := build/mountdump
+MOUNTDUMP_CPATH    := $(CPATH):build/j9bdjloader.jar
+MOUNTDUMP_MANIFEST := org/bdj/mountdump/manifest.txt
+MOUNTDUMP_SOURCES  += org/bdj/mountdump/MountDump.java
+MOUNTDUMP_SOURCES  += org/bdj/mountdump/Octal.java
+MOUNTDUMP_SOURCES  += org/bdj/mountdump/TarConstants.java
+MOUNTDUMP_SOURCES  += org/bdj/mountdump/TarEntry.java
+MOUNTDUMP_SOURCES  += org/bdj/mountdump/TarHeader.java
+MOUNTDUMP_SOURCES  += org/bdj/mountdump/TarOutputStream.java
+MOUNTDUMP_SOURCES  += org/bdj/mountdump/TarUtils.java
 
-build/fsdump.jar: $(JAVA8) $(subst :, ,$(FSDUMP_CPATH)) $(addprefix src/,$(FSDUMP_SOURCES)) $(addprefix src/,$(FSDUMP_MANIFEST))
-	mkdir -p $(FSDUMP_DSTDIR)
-	$(JDK8)/bin/javac -d $(FSDUMP_DSTDIR) -sourcepath src $(JFLAGS) -cp $(FSDUMP_CPATH) $(addprefix src/,$(FSDUMP_SOURCES))
-	$(JDK8)/bin/jar cmvf $(addprefix src/,$(FSDUMP_MANIFEST)) $@ -C $(FSDUMP_DSTDIR) .
+build/mountdump.jar: $(JAVA8) $(subst :, ,$(MOUNTDUMP_CPATH)) build/j9bdjloader.jar $(addprefix src/,$(MOUNTDUMP_SOURCES)) $(addprefix src/,$(MOUNTDUMP_MANIFEST))
+	mkdir -p $(MOUNTDUMP_DSTDIR)
+	$(JDK8)/bin/javac -d $(MOUNTDUMP_DSTDIR) -sourcepath src $(JFLAGS) -cp $(MOUNTDUMP_CPATH) $(addprefix src/,$(MOUNTDUMP_SOURCES))
+	$(JDK8)/bin/jar cmvf $(addprefix src/,$(MOUNTDUMP_MANIFEST)) $@ -C $(MOUNTDUMP_DSTDIR) .
 
-.PHONY: send-fsdump
-# Usage: HOST=192.168.x.x make send-fsdump
-send-fsdump: build/fsdump.jar
-	cat build/fsdump.jar | netcat $(HOST) 9025 -q0
-
-# Experimental payload for Lapse
-
-LAPSE_DSTDIR   := build/lapse
-LAPSE_CPATH    := $(CPATH):build/blueloader.jar
-LAPSE_MANIFEST := org/bdj/lapse/manifest.txt
-LAPSE_SOURCES  += org/bdj/lapse/Payload.java
-LAPSE_SOURCES  += org/bdj/lapse/Library.java
-LAPSE_SOURCES  += org/bdj/lapse/LibC.java
-LAPSE_SOURCES  += org/bdj/lapse/LibKernel.java
-LAPSE_SOURCES  += org/bdj/lapse/Lapse.java
-
-build/lapse.jar: $(JAVA8) $(subst :, ,$(LAPSE_CPATH)) $(addprefix src/,$(LAPSE_SOURCES)) $(addprefix src/,$(LAPSE_MANIFEST))
-	mkdir -p $(LAPSE_DSTDIR)
-	$(JDK8)/bin/javac -d $(LAPSE_DSTDIR) -sourcepath src $(JFLAGS) -cp $(LAPSE_CPATH) $(addprefix src/,$(LAPSE_SOURCES))
-	$(JDK8)/bin/jar cmvf $(addprefix src/,$(LAPSE_MANIFEST)) $@ -C $(LAPSE_DSTDIR) .
-
-.PHONY: send-lapse
-# Usage: HOST=192.168.x.x make send-lapse
-send-lapse: build/lapse.jar
-	cat build/lapse.jar | netcat $(HOST) 9025 -q0
+.PHONY: send-mountdump
+# Usage: HOST=192.168.x.x make send-mountdump
+send-mountdump: build/mountdump.jar
+	cat build/mountdump.jar | netcat $(HOST) 9025 -q0
 
 # Assemble the Blu-ray disc
 
@@ -174,20 +154,34 @@ BD_MVOBJ  := $(DISC)/BDMV/MovieObject.bdmv
 BD_ID     := $(DISC)/CERTIFICATE/id.bdmv
 BD_ACRT   := $(DISC)/CERTIFICATE/app.discroot.crt
 BD_BCRT   := $(DISC)/CERTIFICATE/bu.discroot.crt
+BD_STREAM := $(DISC)/BDMV/STREAM
+BD_CLIPINF := $(DISC)/BDMV/CLIPINF
+BD_PLAYLIST := $(DISC)/BDMV/PLAYLIST
 BD_ALL    := $(BD_JO) $(BD_JAR) $(BD_FONT) $(BD_FNTIDX) $(BD_META) $(BD_BANNER) \
-             $(BD_INDEX) $(BD_MVOBJ) $(BD_ID) $(BD_ACRT) $(BD_BCRT)
+             $(BD_INDEX) $(BD_MVOBJ) $(BD_ID) $(BD_ACRT) $(BD_BCRT) \
+             $(BD_STREAM) $(BD_CLIPINF) $(BD_PLAYLIST)
 
 # Create directories
 $(DISC): $(sort $(dir $(BD_ALL)))
 $(sort $(dir $(BD_ALL))):
 	mkdir -p $(dir $(BD_ALL))
 
+# Create empty directories. Otherwise, phoneME based runtime will hang and watchdog reboot
+$(BD_STREAM): $(DISC)
+	mkdir -p $@
+
+$(BD_CLIPINF):  $(DISC)
+	mkdir -p $@
+
+$(BD_PLAYLIST):  $(DISC)
+	mkdir -p $@
+
 # bdjo.xml/00000.bdjo tells the Blu-ray player which Xlet subclass to load
 $(BD_JO): bd-metadata/bdjo.xml $(DISC) $(JAVA8) build/thirdparty/bd-tools/bdjo.jar
 	$(JAVA8) -jar build/thirdparty/bd-tools/bdjo.jar $< $@
 
-# Signed JAR containing the BlueLoader Xlet
-$(BD_JAR): build/blueloader.jar $(DISC)
+# Signed JAR containing the application Xlet
+$(BD_JAR): build/j9bdjloader.jar $(DISC)
 	cp $< $@
 
 # There needs to be at least one font file on the disc, if I understand correctly
@@ -220,11 +214,11 @@ $(BD_ACRT): thirdparty/bd-certificates/app.discroot.crt $(DISC)
 $(BD_BCRT): thirdparty/bd-certificates/bu.discroot.crt $(DISC)
 	cp $< $@
 
-# Generate the final ISO containing BlueLoader
+# Generate the final ISO containing the application
 
-DISC_LABEL := BlueLoader
+DISC_LABEL := J9BDJLoader
 
-build/blueloader.iso: $(MAKEFS) $(BD_ALL)
+build/j9bdjloader.iso: $(MAKEFS) $(BD_ALL)
 	$(MAKEFS) -m 16m -t udf -o T=bdre,v=2.50,L=$(DISC_LABEL) $@ $(DISC)
 
 # Command that listens to the remote console
