@@ -113,6 +113,9 @@ public class MainXlet implements Xlet {
 			} else {
 				textBox.add("Loader: " + name + ":" + port + " / " + addr + ":" + port);
 			}
+			if (name.equals("localhost") || name.equals("127.0.0.1")) {
+				textBox.add("Check settings for external IP address");
+			}
 		} catch (Throwable e) {
 			Console.log(e);
 			textBox.set(e);
