@@ -90,6 +90,8 @@ public class MountDump {
 	}
 
 	private static void dump(TarOutputStream tar, File ff) {
+		if (ff == null)
+			return;
 		if (ff.isFile()) {
 			if (ff.canRead()) {
 				try {
@@ -112,11 +114,16 @@ public class MountDump {
 			}
 			return;
 		}
-		Console.log("MountDump: now dumping " + ff.getAbsolutePath());
-		File[] fs = ff.listFiles();
-		for (int i = 0; i < fs.length; i++) {
-			File f = fs[i];
-			dump(tar, f);
+		try {
+			Console.log("MountDump: now dumping " + ff.getAbsolutePath());
+			File[] fs = ff.listFiles();
+			for (int i = 0; i < fs.length; i++) {
+				File f = fs[i];
+				dump(tar, f);
+			}
+		} catch (Throwable e) {
+			Console.log("MountDump: error while listing " + ff.getAbsolutePath());
+			Console.log(e);
 		}
 	}
 
