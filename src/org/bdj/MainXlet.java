@@ -27,15 +27,16 @@ public class MainXlet implements Xlet {
 	private XletContext myCtx = null;
 
 	public void initXlet(XletContext ctx) {
+		textBox.set("https://github.com/uyjulian/J9BDJLoader");
 		if (!Exploit.init())
 		{
 			Console.log("Escape sandbox NG");
-			textBox.set("Escape sandbox NG");
+			textBox.add("Escape sandbox NG");
 		}
 		else
 		{
 			Console.log("Escape sandbox OK");
-			textBox.set("Escape sandbox OK");
+			textBox.add("Escape sandbox OK");
 		}
 		this.myCtx = ctx;
 
